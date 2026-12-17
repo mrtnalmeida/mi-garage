@@ -3,6 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 export const config = { maxDuration: 60 };
 
 const client = new Anthropic();
+if (!process.env.ANTHROPIC_API_KEY) console.error("Falta ANTHROPIC_API_KEY en las variables de entorno");
 const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
 const ALLOWED = (process.env.ALLOWED_EMAILS || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
@@ -36,6 +37,8 @@ export default async function handler(req, res) {
     return res.status(200).json({ content: msg.content, stop_reason: msg.stop_reason });
   } catch (err) {
     if (err instanceof Anthropic.RateLimitError) return res.status(429).json({ error: "Muchas consultas seguidas" });
+    if (err instanceof Anthropic.APIError) console.error("Anthropic API", err.status, err.message);
+    if (err instanceof Anthropic.AuthenticationError) return res.status(502).json({ error: "El Copiloto no tiene una clave de API válida (revisá ANTHROPIC_API_KEY en Vercel)" });
     if (err instanceof Anthropic.APIError) return res.status(502).json({ error: "El Copiloto no respondió (" + (err.status || "sin código") + ")" });
     return res.status(500).json({ error: "Error del servidor" });
   }
